@@ -2,7 +2,7 @@
 
 A lawn bowls game that runs in the browser. Play singles against the computer or a friend on a summer-evening green: read the bias, judge the weight, and finish closer to the jack than your opponent.
 
-The whole game is a single `index.html` file. It has no build step and no dependencies apart from Google Fonts.
+The game is a single `index.html` file plus `backdrop.jpg`, the photo of hedges and trees behind the green. It has no build step and no dependencies apart from Google Fonts. If the photo fails to load, the game draws its own hedge instead.
 
 ## Running it
 

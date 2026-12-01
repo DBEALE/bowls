@@ -560,8 +560,29 @@ function buildCloud(seed){
     g.fillStyle=gr;g.save();g.translate(x,y);g.scale(1,ry/rx);g.translate(-x,-y);g.beginPath();g.arc(x,y,rx,0,TAU);g.fill();g.restore();}
   return c;
 }
+// photo backdrop behind the green: graded to the evening light, treetops faded into the sky
+let BACKDROP=null;
+const BD={ppm:64,x0:-550/64};
+function loadBackdrop(){
+  const im=new Image();
+  im.onload=()=>{
+    const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d');
+    g.drawImage(im,0,0);
+    g.globalCompositeOperation='soft-light';g.fillStyle='rgba(255,168,96,0.6)';g.fillRect(0,0,c.width,c.height);
+    g.globalCompositeOperation='multiply';
+    const sh=g.createLinearGradient(0,0,c.width,0);sh.addColorStop(0,'rgb(236,214,196)');sh.addColorStop(1,'rgb(196,186,206)');
+    g.fillStyle=sh;g.fillRect(0,0,c.width,c.height);
+    g.globalCompositeOperation='destination-out';
+    const fd=g.createLinearGradient(0,0,0,c.height*0.3);fd.addColorStop(0,'rgba(0,0,0,1)');fd.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=fd;g.fillRect(0,0,c.width,c.height*0.3);
+    const m=document.createElement('canvas');m.width=c.width;m.height=c.height;const mg=m.getContext('2d');
+    mg.translate(c.width,0);mg.scale(-1,1);mg.drawImage(c,0,0);
+    BACKDROP=[c,m];
+  };
+  im.src='backdrop.jpg';
+}
 function buildScene(){
-  buildTexture();HEDGE=buildHedge();BANK=buildBank();CLUB=buildClub();
+  buildTexture();HEDGE=buildHedge();BANK=buildBank();CLUB=buildClub();loadBackdrop();
   TREES=[];for(let k=0;k<3;k++){TREES.push([buildTree(k,0.08,20+k),buildTree(k,0.42,40+k)]);}
   CLOUD=[buildCloud(3),buildCloud(9),buildCloud(17)];
   const R=mulberry(77);SCENE.trees=[];
@@ -626,7 +647,7 @@ function drawFar(){
   }
 }
 function drawBillboards(){
-  const items=SCENE.trees.map(t=>({z:t.z,t}));items.push({z:50,club:true},{z:47,flag:true});
+  const items=SCENE.trees.map(t=>({z:t.z,t}));if(!BACKDROP)items.push({z:50,club:true},{z:47,flag:true});
   items.sort((a,b)=>b.z-a.z);
   for(const it of items){
     const dz=it.z-cam.z;if(dz<1)continue;const s=cam.f/dz,gy=cam.hy+cam.h*s;
@@ -639,7 +660,13 @@ function drawBillboards(){
       ctx.closePath();ctx.fill();}
   }
 }
-function drawHedge(){const dz=HEDGE_Z-cam.z,s=cam.f/dz;ctx.drawImage(HEDGE,W/2+(-40-cam.x)*s,cam.hy+(cam.h-2.9)*s,80*s,2.9*s);}
+function drawHedge(){
+  const dz=HEDGE_Z-cam.z,s=cam.f/dz;
+  if(!BACKDROP){ctx.drawImage(HEDGE,W/2+(-40-cam.x)*s,cam.hy+(cam.h-2.9)*s,80*s,2.9*s);return;}
+  // photo in the middle, mirrored copies either side so the seams match
+  const w=BACKDROP[0].width/BD.ppm,h=BACKDROP[0].height/BD.ppm,Y=cam.hy+(cam.h-h)*s;
+  for(const k of[-1,0,1]){const X=W/2+(BD.x0+k*w-cam.x)*s;if(X>W||X+w*s<0)continue;ctx.drawImage(BACKDROP[k?1:0],X,Y,w*s,h*s);}
+}
 function drawGround(){
   const yH=cam.hy+cam.f*cam.h/(HEDGE_Z-cam.z);
   const yStart=Math.max(0,Math.floor(yH));
