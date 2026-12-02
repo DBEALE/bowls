@@ -2,7 +2,7 @@
 
 A lawn bowls game that runs in the browser. Play singles against the computer or a friend on a summer-evening green: read the bias, judge the weight, and finish closer to the jack than your opponent.
 
-The game is a single `index.html` file plus `backdrop.jpg`, the photo of hedges and trees behind the green. It has no build step and no dependencies apart from Google Fonts. If the photo fails to load, the game draws its own hedge instead.
+The game is a single `index.html` file plus two backdrop photos: `pavilion-end.webp` (the front of the pavilion, with the sky cut out) and `backdrop.jpg` (hedges and trees). Ends alternate direction, so odd ends face the pavilion and even ends face the hedge. It has no build step and no dependencies apart from Google Fonts. If the photos fail to load, the game draws its own hedge instead.
 
 ## Running it
 
@@ -25,6 +25,7 @@ Each player has four bowls per end. Once all eight have been bowled, every bowl 
 - **Bias:** bowls curve as they slow down. A forehand curls right to left and a backhand curls left to right, so aim wide and let the bowl draw in.
 - **Touchers:** a bowl that touches the jack is chalked and stays live, even in the ditch. Any other bowl that reaches the ditch is dead.
 - **Speed up:** tap or hold while a bowl is running.
+- **Replay:** after a shot, the replay button shows the last few seconds again in slow motion, from straight above. Tap anywhere to close it.
 
 ### Keyboard
 
@@ -34,6 +35,7 @@ Each player has four bowls per end. Once all eight have been bowled, every bowl 
 | `Space` (hold) | Bowl |
 | `H` | Swap hand (forehand/backhand) |
 | `V` | Look at the head |
+| `R` | Replay the last shot (`R`, `Space` or `Esc` closes it) |
 
 ## Options
 
