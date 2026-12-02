@@ -216,7 +216,7 @@ kbd{font-family:var(--f-num);font-size:12px;border:1px solid rgba(224,185,110,.5
     <div class="board">
       <p class="eyebrow" id="endEyebrow">End 1</p>
       <h2 id="endTitle">No score</h2>
-      <canvas id="measure"></canvas>
+      <canvas id="measure" title="Tap to watch the last shot again"></canvas>
       <div class="card" id="endCard"></div>
       <button class="go" id="bNext">Next end</button>
     </div>
@@ -1035,6 +1035,7 @@ function render(dt){
     drawHead(ctx,r.x,r.y,r.w,r.h,{span:insetSpan,dpr:DPR,label:'THE HEAD'});}
   drawHand();drawPetals(dt);
   if(S.replaying)drawReplay();
+  if(S.phase==='endResult'&&S.endReplay)drawEndReplay(dt);
 }
 
 /* ================= audio ================= */
@@ -1155,6 +1156,21 @@ function describe(b,resp){
   if(b.z>j.z+1)return{t:'Through the head',s:`${(b.z-j.z).toFixed(1)} m past · `+hold};
   return{t:'Wide of the jack',s:`${cm} cm · `+hold};
 }
+// end summary: the last shot plays in the measure window, then it settles on the measure
+function drawMeasure(){
+  const mc=$('#measure'),g=mc.getContext('2d');g.fillStyle='#22140b';g.fillRect(0,0,mc.width,mc.height);
+  if(world.jack&&!world.jack.hidden)drawHead(g,0,0,mc.width,mc.height,{span:clamp(headSpan()*0.85,0.6,2.2),dpr:DPR,measure:true});
+}
+function playEndReplay(){
+  if(S.replay)S.endReplay={t:0,span:replaySpan(replayFrame(0))};else{S.endReplay=null;drawMeasure();}
+}
+function drawEndReplay(dt){
+  const R=S.endReplay;R.t+=dt;
+  if(R.t>S.replay.dur+1.2){S.endReplay=null;drawMeasure();return;}
+  const f=replayFrame(Math.min(R.t,S.replay.dur));R.span=lerp(R.span,replaySpan(f),Math.min(1,dt*2.5));
+  const mc=$('#measure'),g=mc.getContext('2d');g.fillStyle='#22140b';g.fillRect(0,0,mc.width,mc.height);
+  drawHead(g,0,0,mc.width,mc.height,{w:f.w,span:R.span,dpr:DPR,label:'REPLAY',trail:f.trail});
+}
 function finishEnd(){
   const c=countHead(world);const shots=[0,0];
   if(c.holder>=0){shots[c.holder]=c.n;S.players[c.holder].score+=c.n;S.stats[c.holder].shots+=c.n;S.jackHolder=c.holder;}
@@ -1166,8 +1182,7 @@ function finishEnd(){
   $('#endCard').innerHTML=cardHTML();$('#bNext').textContent=over?'See the result':'Next end';
   showPanel('pEnd');
   const mc=$('#measure'),r=mc.getBoundingClientRect();mc.width=Math.round(r.width*DPR);mc.height=Math.round(r.height*DPR);
-  const g=mc.getContext('2d');g.fillStyle='#22140b';g.fillRect(0,0,mc.width,mc.height);
-  if(world.jack&&!world.jack.hidden)drawHead(g,0,0,mc.width,mc.height,{span:clamp(headSpan()*0.85,0.6,2.2),dpr:DPR,measure:true});
+  playEndReplay();
   const card=$('#endCard');card.scrollTop=card.scrollHeight;
   if(c.holder>=0&&(S.settings.mode!=='cpu'||c.holder===0))audio.applause(0.5+c.n*0.25);
   setTimeout(()=>$('#bNext').focus({preventScroll:true}),50);
@@ -1329,6 +1344,7 @@ $('#bSound').addEventListener('click',()=>{audio.unlock();audio.set(!audio.on);s
 $('#bHand').addEventListener('click',toggleHand);
 $('#bView').addEventListener('click',toggleView);
 $('#bReplay').addEventListener('click',startReplay);
+$('#measure').addEventListener('click',()=>{if(S.phase==='endResult'&&!S.endReplay)playEndReplay();});
 $('#hint').textContent='Drag across the green to aim. Pull the bowl down and let go to bowl.';
 
 function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=Math.max(1,Math.round(innerWidth*DPR));H=Math.max(1,Math.round(innerHeight*DPR));cvs.width=W;cvs.height=H;insetCache=null;}
