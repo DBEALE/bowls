@@ -1,8 +1,8 @@
 # Jack High
 
-A lawn bowls game that runs in the browser. Play singles against the computer or a friend on a summer-evening green: read the bias, judge the weight, and finish closer to the jack than your opponent.
+A lawn bowls game that runs in the browser. Play singles against the computer or a friend, on one device or online, on a summer-evening green: read the bias, judge the weight, and finish closer to the jack than your opponent.
 
-The game is a single `index.html` file plus two backdrop photos: `pavilion-end.webp` (the front of the pavilion, with the sky cut out) and `backdrop.jpg` (hedges and trees). Ends alternate direction, so odd ends face the pavilion and even ends face the hedge. It has no build step and no dependencies apart from Google Fonts. If the photos fail to load, the game draws its own hedge instead.
+The game is a single `index.html` file plus two backdrop photos: `pavilion-end.webp` (the front of the pavilion, with the sky cut out) and `backdrop.jpg` (hedges and trees). Ends alternate direction, so odd ends face the pavilion and even ends face the hedge. It has no build step and no dependencies apart from Google Fonts, plus [PeerJS](https://peerjs.com), which is loaded only when you play online. If the photos fail to load, the game draws its own hedge instead.
 
 ## Running it
 
@@ -41,11 +41,21 @@ Each player has four bowls per end. Once all eight have been bowled, every bowl 
 
 | Setting | Choices |
 | --- | --- |
-| Opponent | Computer, or two players on one device |
+| Opponent | Computer, two players on one device, or online against a friend |
 | Standard | **Roll-up**: Doris, full aiming line<br>**Club**: Geoff, aiming line for the first half of the run<br>**County**: The Skip, no aiming line, will fire at your shot |
 | Game | First to 5, 7, or 11 |
 
 At the start of each end, the player with the jack chooses its length: short (24 m), middle (26.5 m), or long (29 m).
+
+## Playing online
+
+1. The game has to be on a website your friend can reach, such as GitHub Pages. A copy opened from your own computer won't work for them.
+2. Choose **Online** and press **Invite a friend**. Copy the link and send it to your friend.
+3. The game starts as soon as your friend opens the link. The host's standard and game length are used.
+
+The two browsers connect directly to each other. PeerJS's free public server only introduces them, and no game data is stored anywhere. Each shot is sent as its aim, weight and hand, so both players watch it run live. When the bowls stop, the bowler's browser sends where everything finished, so both players always see the same head. If either player leaves or loses their connection, the game ends.
+
+A few strict networks, such as some mobile carriers and office Wi-Fi, block direct connections. If the link never connects, try another network.
 
 ## Under the hood
 

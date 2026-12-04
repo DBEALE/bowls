@@ -118,6 +118,8 @@ h2{font-size:clamp(24px,6vw,30px);font-weight:700;line-height:1.15}
 .go:active{transform:translateY(2px);box-shadow:0 1px 0 #6d4b1c}
 .ghost{display:block;width:100%;padding:12px;border:1px solid var(--gilt-soft);border-radius:4px;background:transparent;font-size:14px;color:var(--cream)}
 .row{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.invite{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.invite input{box-sizing:border-box;width:100%;padding:10px;border:1px solid var(--gilt-soft);border-radius:4px;background:rgba(0,0,0,.3);font:inherit;font-size:13px;color:var(--cream);text-align:center}
 details.how{margin-top:16px;text-align:left;font-size:13.5px;line-height:1.5;color:var(--cream)}
 details.how summary{cursor:pointer;font-family:var(--f-display);font-size:13px;letter-spacing:.1em;color:var(--gilt);text-align:center;list-style:none}
 details.how summary::-webkit-details-marker{display:none}
@@ -179,7 +181,7 @@ kbd{font-family:var(--f-num);font-size:12px;border:1px solid rgba(224,185,110,.5
       <h1>Jack High</h1>
       <div class="rule"></div>
       <p class="lede">Four bowls each. Read the bias, judge the weight, and finish closer to the jack than your opponent.</p>
-      <div class="opt"><span class="lab">Opponent</span><div class="seg" data-k="mode"><button data-v="cpu">Computer</button><button data-v="2p">Two players</button></div></div>
+      <div class="opt"><span class="lab">Opponent</span><div class="seg" data-k="mode"><button data-v="cpu">Computer</button><button data-v="2p">Two players</button><button data-v="online">Online</button></div></div>
       <div class="opt"><span class="lab">Standard</span><div class="seg" data-k="level"><button data-v="0">Roll-up</button><button data-v="1">Club</button><button data-v="2">County</button></div></div>
       <div class="opt"><span class="lab">Game</span><div class="seg" data-k="target"><button data-v="5">First to 5</button><button data-v="7">To 7</button><button data-v="11">To 11</button></div></div>
       <p class="note" id="levelNote"></p>
@@ -197,6 +199,18 @@ kbd{font-family:var(--f-num);font-size:12px;border:1px solid rgba(224,185,110,.5
         </ul>
       </details>
       <p class="record" id="record"></p>
+    </div>
+  </section>
+
+  <section class="panel" id="pOnline" hidden>
+    <div class="board">
+      <p class="eyebrow">Online singles</p>
+      <h2 id="onTitle">Invite a friend</h2>
+      <div class="rule"></div>
+      <p class="lede" id="onStatus" aria-live="polite"></p>
+      <div class="invite" id="onInvite" hidden><input id="onLink" readonly aria-label="Invite link"><button class="go" id="bCopy">Copy link</button></div>
+      <p class="note" id="onNote"></p>
+      <button class="ghost" id="bOnCancel">Cancel</button>
     </div>
   </section>
 
@@ -733,7 +747,7 @@ function drawTrails(){
 }
 function groundRing(x,z,r,stroke,lw){const p=proj(x,0,z);if(!p)return null;ctx.beginPath();ctx.ellipse(p.X,p.Y,Math.max(3*DPR,r*p.s),Math.max(1.5*DPR,r*p.s*cam.h/p.dz),0,0,TAU);ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();return p;}
 function drawAim(){
-  const showAim=(S.phase==='aim'&&isHuman())||(S.phase==='cpu'&&S.cpu&&S.cpu.stage!=='think');
+  const showAim=(S.phase==='aim'&&isHuman())||oppAiming();
   if(!showAim)return;
   const ax=curAim(),sx=startX(S.hand),depth=S.aimDepth;
   ctx.setLineDash([6*DPR,7*DPR]);ctx.strokeStyle='rgba(255,246,226,0.42)';ctx.lineWidth=1.4*DPR;
@@ -865,7 +879,7 @@ function drawBody(b,alpha){
 // the bowl waiting on the mat while the bowler lines up, drawn back a touch as the weight is pulled
 let matBowl=null;
 function bowlOnMat(){
-  const show=(S.phase==='aim'&&isHuman())||(S.phase==='cpu'&&S.cpu&&S.cpu.stage!=='think');
+  const show=(S.phase==='aim'&&isHuman())||oppAiming();
   if(!show||S.cur==null)return null;
   if(!matBowl||matBowl.owner!==S.cur)matBowl=makeBody('bowl',S.cur);
   const b=matBowl,sx=startX(S.hand);
@@ -1007,7 +1021,7 @@ function weightLabel(){
   if(dd<-2.5)return'Short';if(dd<-0.6)return'Shade short';if(dd<=0.6)return'Draw weight';if(dd<=2)return'Yard on';return'Strong';
 }
 function drawHand(){
-  const st=S.phase==='aim'&&isHuman();const cpuShow=S.phase==='cpu'&&S.cpu&&S.cpu.stage!=='think';
+  const st=S.phase==='aim'&&isHuman();const cpuShow=oppAiming();
   if(!st&&!cpuShow&&handAnim<=0)return;
   const g=handGeom();const owner=handAnim>0?S.lastBowler:S.cur;if(owner==null)return;
   if(handAnim>0){const k=1-handAnim;drawBowlFace(g.x,g.y-k*H*0.22,g.r*(1-k*0.7),STYLE[owner],handAnim);return;}
@@ -1073,6 +1087,8 @@ const S={settings:{mode:'cpu',level:1,target:7},phase:'menu',players:[],endNo:0,
 let world={bodies:[],jack:null,delivered:null,events:[]};
 let guide=null,guideDirty=true,ff=false,keyCharge=false,acc=0;
 const isHuman=()=>S.players[S.cur]&&S.players[S.cur].human;
+const isYou=i=>!!(S.players[i]&&S.players[i].name==='You');
+const oppAiming=()=>(S.phase==='cpu'&&S.cpu&&S.cpu.stage!=='think')||(S.phase==='remote'&&S.remoteAim);
 const guideLevel=()=>LEVELS[S.settings.level].guide;
 const curAim=()=>S.aims[S.cur][S.hand];
 function setAim(v){S.aims[S.cur][S.hand]=clamp(v,-4.5,4.5);guideDirty=true;}
@@ -1084,13 +1100,20 @@ function demoHead(){
   for(const[x,z,o,h,t]of[[0.13,27.18,0,0.4,1],[-0.32,26.78,1,-0.3],[0.42,27.7,1,0.2],[-0.08,26.62,0,0.9],[0.7,26.2,0,-0.6],[-0.62,28.3,1,1.2]]){const b=makeBody('bowl',o);b.x=x;b.z=z;b.heading=h;b.toucher=!!t;world.bodies.push(b);}
   S.aimDepth=27;focus.x=0.05;focus.z=27;Object.assign(cam,presetCam(true));
 }
-function newMatch(){
-  setPace(Math.round(rnd(12,15)*2)/2);buildTable();
+// cfg comes from the host in an online game, so both browsers share the green pace and the toss
+function newMatch(cfg){
+  if(online()){
+    if(NET.host){cfg={t:'start',pace:Math.round(rnd(12,15)*2)/2,jackHolder:Math.random()<0.5?0:1,level:S.settings.level,target:S.settings.target};send(cfg);}
+    else if(!cfg){send({t:'again'});comment('Waiting for your friend','They will start the next game');return;}
+    else{S.settings.level=clamp(cfg.level|0,0,2);S.settings.target=[5,7,11].includes(cfg.target)?cfg.target:7;}
+  }
+  setPace(cfg?clamp(+cfg.pace||13,12,15):Math.round(rnd(12,15)*2)/2);buildTable();
   const lv=LEVELS[S.settings.level],cpu=S.settings.mode==='cpu';
-  S.players=[{name:cpu?'You':'Player 1',human:true,score:0},{name:cpu?lv.cpu:'Player 2',human:!cpu,score:0}];
+  if(online()){const me=NET.host?0:1;S.players=[0,1].map(i=>i===me?{name:'You',human:true,score:0}:{name:'Friend',human:false,remote:true,score:0});}
+  else S.players=[{name:cpu?'You':'Player 1',human:true,score:0},{name:cpu?lv.cpu:'Player 2',human:!cpu,score:0}];
   S.endNo=0;S.history=[];S.stats=[{touchers:0,best:99,shots:0},{touchers:0,best:99,shots:0}];
   const d=0.054*27;S.aims=[{F:d,B:-d},{F:d,B:-d}];S.hands=['F','F'];
-  S.jackHolder=Math.random()<0.5?0:1;
+  S.jackHolder=cfg?(cfg.jackHolder?1:0):Math.random()<0.5?0:1;
   hidePanels();$('#bar').hidden=false;$('#tools').hidden=false;insetCache=null;
   comment(`${name(S.jackHolder)} ${S.players[S.jackHolder].name==='You'?'win':'wins'} the toss`,`Green pace ${PACE} seconds`);
   setTimeout(startEnd,900);S.phase='toss';updateHUD();
@@ -1099,26 +1122,29 @@ function startEnd(){
   S.endNo++;pickBackdrop();S.replay=null;S.replaying=null;world={bodies:[],jack:null,delivered:null,events:[]};
   S.left=[4,4];S.cur=S.jackHolder;S.lastBowler=null;S.pull=0;
   const j=makeBody('jack',-1);j.hidden=true;world.jack=j;world.bodies.push(j);
-  if(S.players[S.cur].human){S.phase='jackChoice';$('#jackWho').textContent=S.settings.mode==='cpu'?'You have the jack':`${name(S.cur)} has the jack`;showPanel('pJack');}
+  if(S.players[S.cur].human){S.phase='jackChoice';$('#jackWho').textContent=isYou(S.cur)?'You have the jack':`${name(S.cur)} has the jack`;showPanel('pJack');}
+  else if(isRemote(S.cur))S.phase='jackWait';
   else{S.phase='jackWait';setTimeout(()=>rollJack(Math.round(rnd(23.5,29.5)*2)/2),700);}
   updateHUD();
 }
 function rollJack(len){
   hidePanels();const j=world.jack;j.hidden=false;j.x=0;j.z=START_Z;j.vx=0;j.vz=Math.sqrt(2*FRIC*1.15*(len-START_Z));j.moving=true;j.trail=null;
   S.aimDepth=len;focus.x=0;focus.z=len;S.phase='jackRoll';chaseCam(0,true);audio.swish();
-  comment(`${name(S.cur)} ${S.cur===0&&S.settings.mode==='cpu'?'roll':'rolls'} the jack`,`${len} metres`);updateHUD();
+  comment(`${name(S.cur)} ${isYou(S.cur)?'roll':'rolls'} the jack`,`${len} metres`);updateHUD();
+  if(online()&&!isRemote(S.cur))send({t:'jack',len});
 }
 function nextTurn(){
   if(S.left[0]+S.left[1]===0)return finishEnd();
   let cur=S.lastBowler==null?S.jackHolder:1-S.lastBowler;if(S.left[cur]===0)cur=1-cur;
   S.cur=cur;S.hand=S.hands[cur];S.pull=0;guideDirty=true;
-  if(S.players[cur].human)S.phase='aim';else{S.phase='cpu';S.cpu={t:0,stage:'think'};}
+  if(S.players[cur].human)S.phase='aim';else if(isRemote(cur)){S.phase='remote';S.remoteAim=false;}else{S.phase='cpu';S.cpu={t:0,stage:'think'};}
   updateHUD();
 }
 function deliver(hand,theta,D){
   const owner=S.cur;const c=countHead(world);const j=world.jack;
   S.before={jx:j.x,jz:j.z,jd:j.inDitch,holder:c.holder,n:c.n};
   launch(world,owner,hand,theta,D,true);
+  if(online()&&!isRemote(owner))send({t:'shot',hand,theta,D});
   S.left[owner]--;S.lastBowler=owner;S.hands[owner]=hand;S.pull=0;keyCharge=false;
   S.phase='roll';startRecording();chaseCam(0,true);audio.swish();vibrate(12);updateHUD();
 }
@@ -1130,6 +1156,12 @@ function deliverHuman(){
 }
 function onRest(){
   if(S.phase==='jackRoll'){S.aimDepth=world.jack.z;nextTurn();return;}
+  // online: the shooter's browser decides where everything finished
+  if(online()){
+    if(!isRemote(world.delivered.owner))send({t:'rest',b:restSnapshot()});
+    else if(!S.synced){S.phase='restWait';updateHUD();return;}
+    S.synced=false;
+  }
   const del=world.delivered,resp=applyRestRules(world,del);
   const st=S.stats[del.owner];if(del.toucher&&!del.dead)st.touchers++;
   if(!del.dead&&!del.inDitch)st.best=Math.min(st.best,distJ(del,world.jack));
@@ -1142,7 +1174,7 @@ function describe(b,resp){
   if(b.dead)return{t:{ditch:'In the ditch',short:'Short of the 14 metre mark',side:'Off the green',outside:'Finished outside the rink'}[b.deadWhy]||'Dead bowl',s:'Dead bowl, removed from play',mood:'bad'};
   const after=countHead(world),d=distJ(b,j),cm=Math.round(d*100);
   const jm=Math.hypot(j.x-S.before.jx,j.z-S.before.jz);
-  const hold=after.holder>=0?`${name(after.holder)} ${after.holder===0&&S.settings.mode==='cpu'?'hold':'holds'} ${after.n} shot${after.n>1?'s':''}`:'Shot is level';
+  const hold=after.holder>=0?`${name(after.holder)} ${isYou(after.holder)?'hold':'holds'} ${after.n} shot${after.n>1?'s':''}`:'Shot is level';
   if(resp)return{t:'Jack out of bounds',s:'Re-spotted on the T · '+hold};
   if(j.inDitch&&!S.before.jd)return{t:'Jack in the ditch!',s:(b.toucher?'Trailed by a toucher · ':'')+hold,mood:after.holder===b.owner?'good':'',big:true};
   if(b.toucher&&b.inDitch)return{t:'Toucher in the ditch',s:'Chalked and still live · '+hold};
@@ -1178,13 +1210,13 @@ function finishEnd(){
   S.phase='endResult';updateHUD();
   const over=S.players.some(p=>p.score>=S.settings.target);
   $('#endEyebrow').textContent=`End ${S.endNo} · ${S.players[0].score}–${S.players[1].score}`;
-  $('#endTitle').textContent=c.holder<0?(c.tie?'A measure, and it is level. No score':'No score'):`${name(c.holder)} ${c.holder===0&&S.settings.mode==='cpu'?'score':'scores'} ${c.n} shot${c.n>1?'s':''}`;
+  $('#endTitle').textContent=c.holder<0?(c.tie?'A measure, and it is level. No score':'No score'):`${name(c.holder)} ${isYou(c.holder)?'score':'scores'} ${c.n} shot${c.n>1?'s':''}`;
   $('#endCard').innerHTML=cardHTML();$('#bNext').textContent=over?'See the result':'Next end';
   showPanel('pEnd');
   const mc=$('#measure'),r=mc.getBoundingClientRect();mc.width=Math.round(r.width*DPR);mc.height=Math.round(r.height*DPR);
   playEndReplay();
   const card=$('#endCard');card.scrollTop=card.scrollHeight;
-  if(c.holder>=0&&(S.settings.mode!=='cpu'||c.holder===0))audio.applause(0.5+c.n*0.25);
+  if(c.holder>=0&&(S.settings.mode==='2p'||isYou(c.holder)))audio.applause(0.5+c.n*0.25);
   setTimeout(()=>$('#bNext').focus({preventScroll:true}),50);
 }
 function cardHTML(){
@@ -1194,15 +1226,15 @@ function cardHTML(){
 }
 function gameOver(){
   const p=S.players,win=p[0].score>p[1].score?0:1;S.phase='over';
-  $('#overTitle').textContent=S.settings.mode==='cpu'?(win===0?'You win':`${p[1].name} wins`):`${p[win].name} wins`;
+  $('#overTitle').textContent=isYou(win)?'You win':`${p[win].name} wins`;
   $('#overScore').textContent=`${p[0].score} – ${p[1].score}`;
   const best=i=>S.stats[i].best<90?Math.round(S.stats[i].best*100)+' cm':'–';
   $('#overStats').innerHTML=`<dt></dt><dd>${p[0].name}</dd><dd>${p[1].name}</dd><dt>Touchers</dt><dd>${S.stats[0].touchers}</dd><dd>${S.stats[1].touchers}</dd><dt>Closest bowl</dt><dd>${best(0)}</dd><dd>${best(1)}</dd><dt>Ends won</dt><dd>${S.history.filter(h=>h.shots[0]).length}</dd><dd>${S.history.filter(h=>h.shots[1]).length}</dd>`;
   $('#overCard').innerHTML=cardHTML();
   if(S.settings.mode==='cpu'){const rec=store('jackhigh-record')||{};const k=S.settings.level;rec[k]=rec[k]||{w:0,l:0};win===0?rec[k].w++:rec[k].l++;store('jackhigh-record',rec);}
-  showPanel('pOver');if(S.settings.mode!=='cpu'||win===0){burst(140);audio.applause(2);}
+  showPanel('pOver');if(S.settings.mode==='2p'||isYou(win)){burst(140);audio.applause(2);}
 }
-function toMenu(){S.phase='menu';hidePanels();showPanel('pMenu');$('#bar').hidden=true;$('#tools').hidden=true;demoHead();renderMenu();updateHUD();}
+function toMenu(){if(NET.peer||NET.conn){netReset();clearJoinHash();}S.phase='menu';hidePanels();showPanel('pMenu');$('#bar').hidden=true;$('#tools').hidden=true;demoHead();renderMenu();updateHUD();}
 
 /* ================= update ================= */
 function updateCPU(dt){
@@ -1229,6 +1261,7 @@ function update(dt){
   clock+=dt;
   // the game waits while a replay is showing
   if(S.replaying){updateReplay(dt);audio.roll(0);audio.tick();return;}
+  if(online())pumpNet();
   updateCamera(dt);
   if(S.phase==='roll'||S.phase==='jackRoll'){
     acc+=dt*TIME_SCALE*(ff||keyCharge?3.2:1);let n=0;
@@ -1241,6 +1274,7 @@ function update(dt){
   }else audio.roll(0);
   if(S.phase==='cpu')updateCPU(dt);
   if(S.phase==='aim'&&keyCharge){S.pull=Math.min(1,S.pull+dt*0.36);guideDirty=true;}
+  if(S.phase==='aim'&&online())sendAim();
   if(S.phase==='settle'){S.settleT-=dt;if(S.settleT<=0)nextTurn();}
   for(const b of world.bodies){if(b.dead&&!b.moving&&b.fade>0)b.fade=Math.max(0,b.fade-dt*0.7);
     // coming to rest: the bowl drops back upright and rocks on its running surface
@@ -1266,8 +1300,9 @@ function updateHUD(){
   $('#endno').textContent=`END ${S.endNo||1}`;$('#tgt').textContent=`FIRST TO ${S.settings.target}`;
   const hn=S.hand==='F'?'forehand':'backhand';
   let t='';
-  if(S.phase==='aim')t=S.settings.mode==='cpu'?`Your bowl · ${hn} · ${S.left[S.cur]} left`:`${name(S.cur)} to bowl · ${hn} · ${S.left[S.cur]} left`;
-  else if(S.phase==='cpu')t=`${name(S.cur)} is on the mat`;
+  if(S.phase==='aim')t=isYou(S.cur)?`Your bowl · ${hn} · ${S.left[S.cur]} left`:`${name(S.cur)} to bowl · ${hn} · ${S.left[S.cur]} left`;
+  else if(S.phase==='cpu'||S.phase==='remote')t=`${name(S.cur)} is on the mat`;
+  else if(S.phase==='restWait')t='Waiting for your friend';
   else if(S.phase==='roll')t='Tap and hold to speed up';
   else if(S.phase==='jackChoice'||S.phase==='jackWait')t=`${name(S.cur)} to deliver the jack`;
   else if(S.phase==='jackRoll')t='Jack away';
@@ -1275,8 +1310,8 @@ function updateHUD(){
   const human=S.phase==='aim'&&isHuman();
   $('#bHand').hidden=!human||!!S.replaying;$('#bHand').classList.toggle('back',S.hand==='B');
   $('#handName').textContent=S.hand==='F'?'Forehand':'Backhand';$('#handSub').textContent=S.hand==='F'?'curls right to left':'curls left to right';
-  $('#bView').hidden=!(S.phase==='aim'||S.phase==='cpu'||S.phase==='settle')||!!S.replaying;
-  $('#bReplay').hidden=!(S.replay&&(S.phase==='aim'||S.phase==='cpu'||S.phase==='settle'))||!!S.replaying;$('#bView').classList.toggle('on',S.viewHead);
+  $('#bView').hidden=!(S.phase==='aim'||S.phase==='cpu'||S.phase==='remote'||S.phase==='settle')||!!S.replaying;
+  $('#bReplay').hidden=!(S.replay&&(S.phase==='aim'||S.phase==='cpu'||S.phase==='remote'||S.phase==='settle'))||!!S.replaying;$('#bView').classList.toggle('on',S.viewHead);
 }
 function showPanel(id){hidePanels();$('#'+id).hidden=false;}
 function hidePanels(){for(const p of document.querySelectorAll('.panel'))p.hidden=true;}
@@ -1285,7 +1320,8 @@ function comment(t,s,mood){const el=$('#comment');el.querySelector('.t').textCon
   el.classList.remove('show');void el.offsetWidth;el.classList.add('show');clearTimeout(commentTimer);commentTimer=setTimeout(()=>el.classList.remove('show'),2800);}
 function renderMenu(){
   for(const seg of document.querySelectorAll('.seg')){const k=seg.dataset.k;for(const b of seg.children)b.setAttribute('aria-pressed',String(b.dataset.v===String(S.settings[k])));}
-  const lv=LEVELS[S.settings.level];$('#levelNote').textContent=S.settings.mode==='cpu'?lv.note:'Pass and play on one screen. '+lv.note.split('.')[0]+'.';
+  const lv=LEVELS[S.settings.level],m=S.settings.mode;$('#levelNote').textContent=m==='cpu'?lv.note:(m==='online'?'Play a friend on their own device. ':'Pass and play on one screen. ')+lv.note.split('.')[0]+'.';
+  $('#bStart').textContent=m==='online'?'Invite a friend':'Take to the green';
   const rec=store('jackhigh-record');const parts=rec?LEVELS.map((l,i)=>rec[i]?`${l.name} ${rec[i].w}–${rec[i].l}`:null).filter(Boolean):[];
   $('#record').textContent=parts.length?'Your record against the computer · '+parts.join(' · '):'';
 }
@@ -1334,7 +1370,9 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{if(e.key===' '){ff=false;if(keyCharge&&S.phase==='aim'){keyCharge=false;if(S.pull>0.03)deliverHuman();else S.pull=0;}keyCharge=false;}});
 
 document.querySelectorAll('.seg').forEach(seg=>seg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=seg.dataset.k;S.settings[k]=k==='mode'?b.dataset.v:Number(b.dataset.v);audio.unlock();audio.click();renderMenu();}));
-$('#bStart').addEventListener('click',()=>{audio.unlock();newMatch();});
+$('#bStart').addEventListener('click',()=>{audio.unlock();online()?hostGame():newMatch();});
+$('#bCopy').addEventListener('click',copyInvite);
+$('#bOnCancel').addEventListener('click',()=>{audio.click();netReset();clearJoinHash();toMenu();});
 document.querySelectorAll('.jackbtns button').forEach(b=>b.addEventListener('click',()=>{audio.unlock();rollJack(Number(b.dataset.len));}));
 $('#bNext').addEventListener('click',()=>{audio.click();if(S.players.some(p=>p.score>=S.settings.target))gameOver();else{hidePanels();startEnd();}});
 $('#bAgain').addEventListener('click',()=>{audio.click();newMatch();});
@@ -1350,12 +1388,108 @@ $('#hint').textContent='Drag across the green to aim. Pull the bowl down and let
 function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=Math.max(1,Math.round(innerWidth*DPR));H=Math.max(1,Math.round(innerHeight*DPR));cvs.width=W;cvs.height=H;insetCache=null;}
 addEventListener('resize',resize);
 
+/* ================= online play ================= */
+// Two browsers connect directly with PeerJS (its public server only introduces them).
+// A shot is sent as its inputs so both sides watch it run, then the shooter sends where everything came to rest.
+const NET={peer:null,conn:null,host:false,queue:[],aimKey:'',aimT:0};
+const PEER_JS='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+const online=()=>S.settings.mode==='online';
+const isRemote=i=>!!(S.players[i]&&S.players[i].remote);
+function loadPeer(){
+  if(window.Peer)return Promise.resolve();
+  return new Promise((ok,fail)=>{const s=document.createElement('script');s.src=PEER_JS;s.onload=ok;s.onerror=()=>fail(new Error('Could not load the connection library. Check your internet connection.'));document.head.appendChild(s);});
+}
+function send(m){try{if(NET.conn&&NET.conn.open)NET.conn.send(m);}catch(e){}}
+function netReset(){
+  const{peer,conn}=NET;NET.peer=NET.conn=null;NET.queue=[];S.synced=false;
+  try{conn&&conn.close();}catch(e){}try{peer&&peer.destroy();}catch(e){}
+}
+function clearJoinHash(){if(/join=/.test(location.hash))try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}}
+function onlinePanel(title,status,note){
+  showPanel('pOnline');$('#onTitle').textContent=title;$('#onStatus').textContent=status;$('#onNote').textContent=note||'';$('#onInvite').hidden=true;$('#bOnCancel').textContent='Cancel';
+}
+function netFail(msg,title){
+  netReset();clearJoinHash();if(S.phase!=='menu')toMenu();
+  onlinePanel(title||'Could not connect',msg);$('#bOnCancel').textContent='Back to the clubhouse';
+}
+function peerError(e){
+  if(e&&e.type==='peer-unavailable')return'That game is no longer open. Ask your friend to send a new link.';
+  if(e&&/network|server-error|socket/.test(e.type))return'Could not reach the connection server. Check your internet connection and try again.';
+  return'Something went wrong with the connection'+(e&&e.type?` (${e.type})`:'')+'.';
+}
+function newCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<6;i++)c+=a[Math.floor(Math.random()*a.length)];return c;}
+async function hostGame(){
+  netReset();NET.host=true;
+  onlinePanel('Invite a friend','Setting up the game…',location.protocol==='file:'?'This page is open from your own computer, so your friend can’t use the link. Put the game online (for example on GitHub Pages) and invite them from there.':'');
+  try{await loadPeer();}catch(e){return netFail(e.message);}
+  const code=newCode(),peer=NET.peer=new Peer('jackhigh-'+code);
+  peer.on('open',()=>{
+    if(NET.peer!==peer)return;
+    $('#onLink').value=location.href.split('#')[0]+'#join='+code;$('#onInvite').hidden=false;
+    $('#onStatus').textContent='Send this link to your friend. The game starts as soon as they open it.';
+  });
+  peer.on('connection',c=>{if(NET.conn){c.close();return;}attach(c);});
+  peer.on('error',e=>{if(NET.peer===peer&&!(NET.conn&&NET.conn.open))netFail(peerError(e));});
+}
+async function joinGame(code){
+  netReset();NET.host=false;S.settings.mode='online';renderMenu();
+  onlinePanel('Joining a game','Connecting to your friend…');
+  try{await loadPeer();}catch(e){return netFail(e.message);}
+  const peer=NET.peer=new Peer();
+  peer.on('open',()=>{if(NET.peer===peer)attach(peer.connect('jackhigh-'+code,{reliable:true}));});
+  peer.on('error',e=>{if(NET.peer===peer&&!(NET.conn&&NET.conn.open))netFail(peerError(e));});
+}
+function attach(c){
+  NET.conn=c;
+  c.on('open',()=>{if(NET.conn!==c)return;audio.click();if(NET.host)newMatch();else $('#onStatus').textContent='Connected. Waiting for the toss…';});
+  c.on('data',m=>{if(NET.conn===c)onNet(m);});
+  const lost=()=>{if(NET.conn===c)netFail('Your friend has left the green.','Connection lost');};
+  c.on('close',lost);c.on('error',lost);
+}
+async function copyInvite(){
+  const el=$('#onLink'),b=$('#bCopy');
+  try{await navigator.clipboard.writeText(el.value);b.textContent='Copied';}
+  catch(e){el.focus();el.select();b.textContent='Press Ctrl+C to copy';}
+  setTimeout(()=>{b.textContent='Copy link';},1800);
+}
+function onNet(m){
+  if(!m||typeof m!=='object')return;
+  if(m.t==='start'){if(!NET.host){NET.queue=[];newMatch(m);}return;}
+  if(m.t==='again'){if(NET.host)comment('Your friend wants another game','Press Play again to start');return;}
+  if(m.t==='aim'){
+    if(S.phase==='remote'){S.hand=m.hand==='B'?'B':'F';S.aims[S.cur][S.hand]=clamp(+m.aim||0,-4.5,4.5);S.pull=clamp(+m.pull||0,0,1);
+      if(!S.remoteAim){S.remoteAim=true;updateHUD();}}
+    return;
+  }
+  NET.queue.push(m);
+}
+// moves are applied in order, each one once this browser has caught up to the point it was sent from
+function pumpNet(){
+  const m=NET.queue[0];if(!m)return;
+  if(m.t==='jack'&&S.phase==='jackWait'){NET.queue.shift();rollJack(clamp(+m.len||26.5,22,30));}
+  else if(m.t==='shot'&&S.phase==='remote'){NET.queue.shift();deliver(m.hand==='B'?'B':'F',+m.theta||0,clamp(+m.D||10,1,80));}
+  else if(m.t==='rest'&&S.phase==='restWait'){NET.queue.shift();applyRest(m.b);S.synced=true;onRest();}
+  else if(!['jack','shot','rest'].includes(m.t))NET.queue.shift();
+}
+function restSnapshot(){return world.bodies.map(b=>[b.x,b.z,b.dead?1:0,b.inDitch?1:0,b.toucher?1:0,b.hitBowl?1:0,b.deadWhy||'']);}
+function applyRest(arr){
+  if(!Array.isArray(arr)||arr.length!==world.bodies.length)return;
+  world.bodies.forEach((b,i)=>{const r=arr[i];if(!Array.isArray(r))return;
+    b.x=+r[0]||0;b.z=+r[1]||0;b.vx=b.vz=0;b.moving=false;b.dead=!!r[2];b.inDitch=!!r[3];b.toucher=!!r[4];b.hitBowl=!!r[5];b.deadWhy=r[6]?String(r[6]):undefined;});
+}
+function sendAim(){
+  const k=S.hand+curAim().toFixed(3)+S.pull.toFixed(2);
+  if(k===NET.aimKey||clock-NET.aimT<0.08)return;
+  NET.aimKey=k;NET.aimT=clock;send({t:'aim',hand:S.hand,aim:curAim(),pull:S.pull});
+}
+
 /* ================= boot ================= */
 let last=performance.now();
 function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;update(dt);render(dt);requestAnimationFrame(frame);}
 function start(data){
   if(data&&data.settings)Object.assign(S.settings,data.settings);
   resize();setPace(13);buildTable();buildScene();demoHead();renderMenu();setSoundIcon();
+  const join=location.hash.match(/join=([A-Z0-9]{4,12})/i);if(join)joinGame(join[1].toUpperCase());
   if(document.fonts)document.fonts.ready.then(()=>{EMBLEMS=null;});
   requestAnimationFrame(frame);
 }
