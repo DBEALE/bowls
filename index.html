@@ -32,6 +32,15 @@
 }
 html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--cream);font-family:var(--f-body);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+#pTitle{position:fixed;inset:0;z-index:20;background:#0d1409;cursor:pointer;transition:opacity .6s ease}
+#pTitle.out{opacity:0;pointer-events:none}
+#titleCvs{position:absolute;inset:0;width:100%;height:100%;display:block}
+#tBoard{position:absolute;width:auto;max-width:calc(100% - 32px);padding:16px 30px 14px;transform:translate(-50%,-50%) translateY(10px);opacity:0;transition:opacity .7s ease,transform .7s ease;pointer-events:none}
+#tBoard.show{opacity:1;transform:translate(-50%,-50%)}
+#tBoard h1{font-size:clamp(36px,7vw,58px);white-space:nowrap}
+#tTap{margin:10px 0 0;font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--cream-dim);animation:tpulse 2.2s ease-in-out infinite}
+@keyframes tpulse{50%{opacity:.45}}
+@media (prefers-reduced-motion: reduce){#tTap{animation:none}#tBoard{transition:none}}
 #ui{position:fixed;inset:0;pointer-events:none;padding-left:var(--gl);padding-right:var(--gr);padding-block:0}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--gilt);outline-offset:2px}
@@ -158,6 +167,10 @@ kbd{font-family:var(--f-num);font-size:12px;border:1px solid rgba(224,185,110,.5
 </style>
 
 <canvas id="c" aria-label="Bowling green"></canvas>
+<section id="pTitle" aria-label="Jack High. Rickmansworth Bowls Club. Press any key to start.">
+  <canvas id="titleCvs"></canvas>
+  <div class="board" id="tBoard"><p class="eyebrow">A game of lawn bowls</p><h1>Jack High</h1><p id="tTap">Tap to play</p></div>
+</section>
 <div id="ui">
   <header id="bar" hidden>
     <div class="side p0"><span class="disc"></span><div class="nm"><b id="n0">You</b><span class="left" id="l0"></span><span class="shot" id="shot0" hidden></span></div><span class="sc" id="s0">0</span></div>
@@ -1483,12 +1496,103 @@ function sendAim(){
   NET.aimKey=k;NET.aimT=clock;send({t:'aim',hand:S.hand,aim:curAim(),pull:S.pull});
 }
 
+/* ================= title screen ================= */
+// The club photo is split into layers: the green without the logo bowl, the logo bowl's outline, its whole face
+// (completed round the back from its own rings), and the untouched photo. The face spins inside the outline as the
+// bowl rolls in from the left; it stops where it was photographed, then the real photo takes over.
+const TITLE={
+  iw:2074,ih:1174,bowlAt:[397,608],faceAt:[298,402],axis:{x:891,y:921,k:0.875},roll:510,
+  // the front bowl sits in front of the logo bowl, so it is redrawn on top
+  front:[[1052,1174],[1062,1120],[1100,1060],[1132,1010],[1158,970],[1200,935],[1250,912],[1320,895],[1420,875],[2074,875],[2074,1174]],
+  imgs:null,t:0,raf:0,done:false,blurBg:null,spin:null};
+function loadTitleImages(){
+  const load=src=>new Promise((ok,fail)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=fail;i.src=src;});
+  return Promise.all(['title-green.webp','title-bowl.webp','title-face.webp','title-photo.webp'].map(load)).then(([green,bowl,face,photo])=>({green,bowl,face,photo}));
+}
+function titleLayout(){
+  const c=$('#titleCvs'),w=c.width,h=c.height,T=TITLE;
+  // wide screens crop the photo like a cover; narrow ones fit the two bowls and blur the photo behind
+  let sc=Math.max(w/T.iw,h/T.ih),ox,oy;
+  if(w/sc>=1150){ox=clamp(w/2-1000*sc,w-T.iw*sc,0);oy=h-T.ih*sc;return{sc,ox,oy,fit:false};}
+  sc=w/1150;ox=-330*sc;oy=Math.min(h-T.ih*sc,h*0.62-T.ih*sc*0.55);return{sc,ox,oy,fit:true};
+}
+function titleBoardPos(){
+  const L=titleLayout(),b=$('#tBoard'),c=$('#titleCvs'),k=1/(DPR||1);
+  let x,y;
+  if(L.fit){x=c.width/2;y=L.oy>170*DPR?L.oy/2:L.oy+L.sc*480;}
+  else{x=L.ox+1480*L.sc;y=L.oy+495*L.sc;x=clamp(x,c.width*0.3,c.width*0.7);}
+  b.style.left=x*k+'px';b.style.top=y*k+'px';
+}
+function drawTitle(){
+  const c=$('#titleCvs'),g=c.getContext('2d'),T=TITLE,I=T.imgs;if(!I)return;
+  const L=titleLayout(),t=T.t;
+  // timeline: fade in, roll for 2.4 s with constant deceleration, a small rock, then the real photo
+  const t0=0.5,dur=2.4,u=clamp((t-t0)/dur,0,1),after=Math.max(0,t-t0-dur);
+  const startOff=(-L.ox/L.sc)-1418-40;
+  let off=startOff*(1-u)*(1-u);
+  if(u>=1)off+=7*Math.exp(-after*5)*Math.sin(after*11);
+  const ang=off/T.roll,photoA=clamp((after-0.35)/0.4,0,1);
+  g.fillStyle='#0d1409';g.fillRect(0,0,c.width,c.height);
+  if(L.fit){
+    if(!T.blurBg||T.blurBg.width!==c.width||T.blurBg.height!==c.height){
+      const bc=T.blurBg=document.createElement('canvas');bc.width=c.width;bc.height=c.height;const bg=bc.getContext('2d');
+      const s=Math.max(c.width/T.iw,c.height/T.ih);bg.filter='blur(18px) brightness(0.55)';
+      bg.drawImage(I.photo,(c.width-T.iw*s)/2,(c.height-T.ih*s)/2,T.iw*s,T.ih*s);
+    }
+    g.drawImage(T.blurBg,0,0);
+  }
+  g.save();g.translate(L.ox,L.oy);g.scale(L.sc,L.sc);
+  if(L.fit){g.beginPath();g.rect(0,0,T.iw,T.ih);g.clip();}
+  g.drawImage(I.green,0,0);
+  if(photoA<1){
+    // the face is foreshortened, so turn it as a circle and squash it back, then keep only what is inside the outline
+    const sp=T.spin||(T.spin=document.createElement('canvas')),sg=sp.getContext('2d'),A=T.axis,[bx,by]=T.bowlAt;
+    if(sp.width!==I.bowl.width){sp.width=I.bowl.width;sp.height=I.bowl.height;}
+    sg.setTransform(1,0,0,1,0,0);sg.globalCompositeOperation='source-over';sg.clearRect(0,0,sp.width,sp.height);
+    sg.translate(A.x-bx,A.y-by);sg.scale(1,A.k);sg.rotate(ang);sg.scale(1,1/A.k);sg.translate(-A.x,-A.y);
+    sg.drawImage(I.face,T.faceAt[0],T.faceAt[1]);
+    sg.setTransform(1,0,0,1,0,0);sg.globalCompositeOperation='destination-in';sg.drawImage(I.bowl,0,0);sg.globalCompositeOperation='source-over';
+    g.drawImage(sp,bx+off,by);
+    g.save();g.beginPath();T.front.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.clip();g.drawImage(I.green,0,0);g.restore();
+  }
+  if(photoA>0){g.globalAlpha=photoA;g.drawImage(I.photo,0,0);g.globalAlpha=1;}
+  g.restore();
+  if(t<0.6){g.fillStyle=`rgba(13,20,9,${1-t/0.6})`;g.fillRect(0,0,c.width,c.height);}
+  if(after>0.2)$('#tBoard').classList.add('show');
+  if(photoA>=1)T.done=true;
+}
+function sizeTitle(){
+  const c=$('#titleCvs');if(!c)return;
+  c.width=Math.round(innerWidth*DPR);c.height=Math.round(innerHeight*DPR);titleBoardPos();drawTitle();
+}
+function startTitle(){
+  const el=$('#pTitle');
+  if(window.claude?.hot?.data?.settings){el.remove();return;}
+  loadTitleImages().then(imgs=>{
+    if(!el.isConnected)return;
+    TITLE.imgs=imgs;if(reduceMotion)TITLE.t=10;
+    sizeTitle();addEventListener('resize',sizeTitle);
+    let last=performance.now();
+    const tick=now=>{TITLE.t+=Math.min(0.05,(now-last)/1000);last=now;drawTitle();if(!TITLE.done)TITLE.raf=requestAnimationFrame(tick);};
+    TITLE.raf=requestAnimationFrame(tick);
+  }).catch(()=>el.remove());
+  const leave=e=>{
+    if(e.type==='keydown'){if(e.key==='Tab'||e.metaKey||e.ctrlKey||e.altKey)return;e.preventDefault();e.stopPropagation();}
+    removeEventListener('keydown',leave,true);el.removeEventListener('pointerdown',leave);
+    audio.unlock();audio.click();
+    el.classList.add('out');setTimeout(()=>{cancelAnimationFrame(TITLE.raf);removeEventListener('resize',sizeTitle);el.remove();TITLE.imgs=TITLE.blurBg=TITLE.spin=null;},600);
+    const b=$('#bStart');if(b)b.focus({preventScroll:true});
+  };
+  addEventListener('keydown',leave,true);el.addEventListener('pointerdown',leave);
+  $('#tTap').textContent=matchMedia('(hover: hover)').matches?'Click or press any key':'Tap to play';
+}
+
 /* ================= boot ================= */
 let last=performance.now();
 function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;update(dt);render(dt);requestAnimationFrame(frame);}
 function start(data){
   if(data&&data.settings)Object.assign(S.settings,data.settings);
-  resize();setPace(13);buildTable();buildScene();demoHead();renderMenu();setSoundIcon();
+  resize();setPace(13);buildTable();buildScene();demoHead();renderMenu();setSoundIcon();startTitle();
   const join=location.hash.match(/join=([A-Z0-9]{4,12})/i);if(join)joinGame(join[1].toUpperCase());
   if(document.fonts)document.fonts.ready.then(()=>{EMBLEMS=null;});
   requestAnimationFrame(frame);

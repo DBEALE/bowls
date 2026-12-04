@@ -2,7 +2,7 @@
 
 A lawn bowls game that runs in the browser. Play singles against the computer or a friend, on one device or online, on a summer-evening green: read the bias, judge the weight, and finish closer to the jack than your opponent.
 
-The game is a single `index.html` file plus two backdrop photos: `pavilion-end.webp` (the front of the pavilion, with the sky cut out) and `backdrop.jpg` (hedges and trees). Ends alternate direction, so odd ends face the pavilion and even ends face the hedge. It has no build step and no dependencies apart from Google Fonts, plus [PeerJS](https://peerjs.com), which is loaded only when you play online. If the photos fail to load, the game draws its own hedge instead.
+The game is a single `index.html` file plus two backdrop photos: `pavilion-end.webp` (the front of the pavilion, with the sky cut out) and `backdrop.jpg` (hedges and trees). Ends alternate direction, so odd ends face the pavilion and even ends face the hedge. The title screen uses four images made from a photo taken at Rickmansworth Bowls Club: `title-photo.webp` (the original), `title-green.webp` (the green with the logo bowl removed), `title-bowl.webp` (the logo bowl's outline), and `title-face.webp` (the bowl's whole face, with the parts the photo doesn't show rebuilt from its own rings). The bowl rolls in from the left, its whole face turning inside the outline, and stops where it was photographed. Then the original photo fades in over it. It has no build step and no dependencies apart from Google Fonts, plus [PeerJS](https://peerjs.com), which is loaded only when you play online. If the photos fail to load, the game draws its own hedge instead.
 
 ## Running it
 
